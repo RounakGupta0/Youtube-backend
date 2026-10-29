@@ -20,6 +20,19 @@ const userSchema = mongoose.Schema({
         required: true
     },
 
+    isVerified: {
+        type: Boolean,
+        default: false
+    },
+
+    verificationToken: {
+        type: String
+    },
+
+    verificationTokenExpire: {
+        type: Date
+    },
+
     profilePicUrl: {
         type: String,
         default: ""

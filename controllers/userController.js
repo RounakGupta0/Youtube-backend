@@ -2,6 +2,9 @@ const User = require('../model/User')
 const jwt = require('jsonwebtoken')
 const bcrypt = require('bcrypt')
 const cloudinary = require('../configure/cloudinary')
+const transporter = require('../utilities/transporter')
+const crypto = require('crypto')
+
 
 const signup = async (req, res) => {
     try {
@@ -11,20 +14,56 @@ const signup = async (req, res) => {
                 msg: 'email already registered'
             })
         }
+
         const isChannelExist = await User.find({ channelName: req.body.channelName })
         if (isChannelExist.length > 0) {
             return res.status(400).json({
                 msg: 'channel name already exist try different one'
             })
         }
+
         const hash = await bcrypt.hash(req.body.password, 10)
+        const verificationToken = crypto.randomBytes(32).toString("hex");
+        const verificationTokenExpire = new Date(Date.now() + 1000 * 60 * 15)
         const newUser = new User({
             channelName: req.body.channelName,
             email: req.body.email,
             password: hash,
-            description: req.body.description
+            description: req.body.description,
+            verificationToken: verificationToken,
+            verificationTokenExpire: verificationTokenExpire
         })
         const result = await newUser.save()
+
+        await transporter.sendMail({
+            from: process.env.TRASNPORTER_EMAIL,
+            to: req.body.email,
+            subject: "Verify your Email",
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 30px; text-align: center; background-color: #f8fafc; border-radius: 12px;">
+
+                <h2 style="color: #0f172a;">Verify Your Email Address</h2>
+
+                <p style="color: #475569; font-size: 16px; line-height: 1.6;">
+                Thank you for signing up! Please verify your email address
+                by clicking the button below.
+                </p>
+                
+                <a href="http://localhost:5000/user/verify-email/${newUser.verificationToken}"
+                style="display: inline-block; margin: 20px 0; padding: 14px 28px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">
+                Verify Email
+                </a>
+                
+                <p style="color: #64748b; font-size: 13px; line-height: 1.5;">
+                If you didn't create an account, you can safely ignore this email.
+                </p>
+                
+                <p style="color: #94a3b8; font-size: 12px;">
+                This is an automated email. Please do not reply.
+                </p>
+                
+            </div>`
+        })
 
         res.status(200).json({
             msg: 'Account created',
@@ -195,7 +234,7 @@ const uploadProfilePic = async (req, res) => {
             })
         }
 
-        if (!req.files || !req.files.profilePic) {
+        if (!req.files && !req.files.profilePic) {
             return res.status(400).json({
                 msg: 'File Not Found'
             })
@@ -238,7 +277,7 @@ const uploadProfileCoverPic = async (req, res) => {
             })
         }
 
-        if (!req.files || !req.files.coverPic) {
+        if (!req.files && !req.files.coverPic) {
             return res.status(400).json({
                 msg: 'File Not Found'
             })
@@ -306,7 +345,7 @@ const updateUserDetails = async (req, res) => {
 
         await channelData.save()
         res.status(200).json({
-            msg : 'changes done'
+            msg: 'changes done'
         })
     }
     catch (err) {
@@ -345,20 +384,18 @@ const watchLater = async (req, res) => {
     }
 }
 
-const getChannelDetails = async(req,res) => {
-    try
-    {
+const getChannelDetails = async (req, res) => {
+    try {
         const channelId = req.params.channelId
         const channelData = await User.findById(channelId).select('_id channelName email description profilePicUrl coverPicUrl subscriberCount')
 
         res.status(200).json({
-            channel : channelData
+            channel: channelData
         })
     }
-    catch(err)
-    {
+    catch (err) {
 
     }
 }
 
-module.exports = { signup, login, subscribe, unsubscribe, uploadProfilePic, uploadProfileCoverPic, watchLater, updateUserDetails, getChannelDetails}
+module.exports = { signup, login, subscribe, unsubscribe, uploadProfilePic, uploadProfileCoverPic, watchLater, updateUserDetails, getChannelDetails }
