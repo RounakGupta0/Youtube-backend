@@ -4,23 +4,39 @@ const bcrypt = require('bcrypt')
 const cloudinary = require('../configure/cloudinary')
 const transporter = require('../utilities/transporter')
 const crypto = require('crypto')
+const nodemailer = require('nodemailer')
 
 
 const signup = async (req, res) => {
     try {
-        const isEmailExist = await User.find({ email: req.body.email })
-        if (isEmailExist.length > 0) {
-            return res.status(400).json({
-                msg: 'email already registered'
-            })
+
+        const user = await User.findOne({ email: req.body.email });
+
+        if (user) {
+            if (user.isVerified) {
+                return res.status(401).json({
+                    msg: "Email already registered"
+                });
+            }
+            else {
+                const deletedUser = await User.findByIdAndDelete(user._id);
+                // console.log(deletedUser);
+                // console.log('User Deleted')
+            }
         }
 
-        const isChannelExist = await User.find({ channelName: req.body.channelName })
-        if (isChannelExist.length > 0) {
-            return res.status(400).json({
-                msg: 'channel name already exist try different one'
-            })
-        }
+        // if (isEmailExist.length > 0) {
+        //     return res.status(400).json({
+        //         msg: 'email already registered'
+        //     })
+        // }
+
+        // const isChannelExist = await User.find({ channelName: req.body.channelName })
+        // if (isChannelExist.length > 0) {
+        //     return res.status(400).json({
+        //         msg: 'channel name already exist try different one'
+        //     })
+        // }
 
         const hash = await bcrypt.hash(req.body.password, 10)
         const verificationToken = crypto.randomBytes(32).toString("hex");
@@ -33,6 +49,10 @@ const signup = async (req, res) => {
             verificationToken: verificationToken,
             verificationTokenExpire: verificationTokenExpire
         })
+
+        // console.log('User Created')
+        console.log(newUser)
+
         const result = await newUser.save()
 
         await transporter.sendMail({
@@ -49,7 +69,7 @@ const signup = async (req, res) => {
                 by clicking the button below.
                 </p>
                 
-                <a href="http://localhost:5000/user/verify-email/${newUser.verificationToken}"
+                <a href="http://localhost:5173/user/verify-email/${newUser.verificationToken}"
                 style="display: inline-block; margin: 20px 0; padding: 14px 28px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">
                 Verify Email
                 </a>
@@ -81,6 +101,116 @@ const signup = async (req, res) => {
     }
 }
 
+const emailVerification = async (req, res) => {
+    try {
+        console.log(req.query.email)
+        console.log(req.query.verificationToken)
+
+        const user = await User.findOne({
+            email: req.query.email,
+            verificationToken: req.query.verificationToken,
+            verificationTokenExpire: {
+                $gt: Date.now()
+            }
+        })
+
+        if (!user) {
+            return res.status(400).json({
+                msg: "invalid token or token Expired"
+            })
+        }
+
+        user.isVerified = true
+        user.verificationToken = undefined
+        user.verificationTokenExpire = undefined
+        await user.save()
+
+        console.log(user)
+
+        res.status(200).json({
+            msg: "email verified successfully"
+        })
+    }
+    catch (err) {
+        console.log(err)
+        res.status(500).json({
+            error: err
+        })
+    }
+}
+
+
+const resendVerificationLink = async (req, res) => {
+    try {
+        const user = await User.findOne({ email: req.body.email })
+
+        // console.log(user)
+
+        if (!user) {
+            return res.status(401).json({
+                msg: 'invalid email'
+            })
+        }
+
+        if (user.isVerified) {
+            return res.status(404).json({
+                msg: 'user is already verified'
+            })
+        }
+
+        const verificationToken = crypto.randomBytes(32).toString("hex");
+        const verificationTokenExpire = new Date(Date.now() + 1000 * 60 * 15)
+        user.verificationToken = verificationToken
+        user.verificationTokenExpire = verificationTokenExpire
+
+        await user.save()
+
+        await transporter.sendMail({
+            from: process.env.TRASNPORTER_EMAIL,
+            to: req.body.email,
+            subject: "Verify your Email",
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 30px; text-align: center; background-color: #f8fafc; border-radius: 12px;">
+
+                <h2 style="color: #0f172a;">Verify Your Email Address</h2>
+
+                <p style="color: #475569; font-size: 16px; line-height: 1.6;">
+                Thank you for signing up! Please verify your email address
+                by clicking the button below.
+                </p>
+                
+                <a href="http://localhost:5173/user/verify-email/${user.verificationToken}"
+                style="display: inline-block; margin: 20px 0; padding: 14px 28px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">
+                Verify Email
+                </a>
+                
+                <p style="color: #64748b; font-size: 13px; line-height: 1.5;">
+                If you didn't create an account, you can safely ignore this email.
+                </p>
+                
+                <p style="color: #94a3b8; font-size: 12px;">
+                This is an automated email. Please do not reply.
+                </p>
+                
+            </div>`
+        })
+
+        console.log(verificationToken)
+
+        res.status(200).json({
+            msg: 'verification mail sent'
+        })
+
+    }
+    catch (err) {
+        console.log(err)
+        res.status(500).json({
+            error: err
+        })
+    }
+}
+
+
 const login = async (req, res) => {
     try {
         const checkEmail = await User.findOne({ email: req.body.email })
@@ -94,6 +224,12 @@ const login = async (req, res) => {
         if (!verifyPass) {
             return res.status(401).json({
                 msg: "email and password doesn't match"
+            })
+        }
+
+        if (!checkEmail.isVerified) {
+            return res.status(404).json({
+                error: 'email is not verified'
             })
         }
 
@@ -118,6 +254,109 @@ const login = async (req, res) => {
         console.log(err)
         res.status(500).json({
             error: err.message
+        })
+    }
+}
+
+const forgetPassword = async (req, res) => {
+    try {
+        const user = await User.findOne({ email: req.body.email })
+
+        if (!user) {
+            return res.status(400).json({
+                msg: 'User not found'
+            })
+        }
+
+        const verificationToken = crypto.randomBytes(32).toString("hex");
+        const verificationTokenExpire = new Date(Date.now() + 1000 * 60 * 15)
+        user.verificationToken = verificationToken
+        user.verificationTokenExpire = verificationTokenExpire
+
+        await user.save()
+
+        await transporter.sendMail({
+            from: process.env.TRASNPORTER_EMAIL,
+            to: req.body.email,
+            subject: "Verify your Email",
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 30px; text-align: center; background-color: #f8fafc; border-radius: 12px;">
+
+                <h2 style="color: #0f172a;">Verify Your Email Address</h2>
+
+                <p style="color: #475569; font-size: 16px; line-height: 1.6;">
+                Thank you for signing up! Please verify your email address
+                by clicking the button below.
+                </p>
+                
+                <a href="http://localhost:5173/user/reset-password/${user.verificationToken}"
+                style="display: inline-block; margin: 20px 0; padding: 14px 28px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">
+                Verify Email
+                </a>
+                
+                <p style="color: #64748b; font-size: 13px; line-height: 1.5;">
+                If you didn't create an account, you can safely ignore this email.
+                </p>
+                
+                <p style="color: #94a3b8; font-size: 12px;">
+                This is an automated email. Please do not reply.
+                </p>
+                
+            </div>`
+        })
+
+        console.log(verificationToken)
+
+        res.status(200).json({
+            msg: 'Reset password link sent'
+        })
+
+    }
+    catch (err) {
+        console.log(err)
+        res.status(500).json({
+            error : err
+        })
+    }
+}
+
+const resetPassword = async (req, res) => {
+    try {
+        const user = await User.findOne({
+            // email: req.query.email,
+            verificationToken: req.params.verificationToken,
+            verificationTokenExpire: {
+                $gt: Date.now()
+            }
+        })
+
+        if (!user) {
+            return res.status(400).json({
+                msg: "invalid token or token Expired"
+            })
+        }
+
+        if (!user.isVerified) {
+            return res.status({
+                msg: 'User is not verified'
+            })
+        }
+
+        user.password = await bcrypt.hash(req.body.password, 10)
+        user.verificationToken = undefined
+        user.verificationTokenExpire = undefined
+
+        await user.save()
+
+        res.status(200).json({
+            msg: "Password changed successfully"
+        })
+
+    }
+    catch (err) {
+        console.log(err)
+        res.status(500).json({
+            error: err
         })
     }
 }
@@ -398,4 +637,4 @@ const getChannelDetails = async (req, res) => {
     }
 }
 
-module.exports = { signup, login, subscribe, unsubscribe, uploadProfilePic, uploadProfileCoverPic, watchLater, updateUserDetails, getChannelDetails }
+module.exports = { signup, emailVerification, resendVerificationLink, forgetPassword, resetPassword, login, subscribe, unsubscribe, uploadProfilePic, uploadProfileCoverPic, watchLater, updateUserDetails, getChannelDetails }
