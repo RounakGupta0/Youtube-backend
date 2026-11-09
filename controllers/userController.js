@@ -285,7 +285,7 @@ const forgetPassword = async (req, res) => {
                 <h2 style="color: #0f172a;">Verify Your Email Address</h2>
 
                 <p style="color: #475569; font-size: 16px; line-height: 1.6;">
-                Thank you for signing up! Please verify your email address
+                We recieved request for password updation! Please verify your email address
                 by clicking the button below.
                 </p>
                 
@@ -295,7 +295,7 @@ const forgetPassword = async (req, res) => {
                 </a>
                 
                 <p style="color: #64748b; font-size: 13px; line-height: 1.5;">
-                If you didn't create an account, you can safely ignore this email.
+                If you didn't made the request, you can safely ignore this email.
                 </p>
                 
                 <p style="color: #94a3b8; font-size: 12px;">
@@ -575,7 +575,6 @@ const updateUserDetails = async (req, res) => {
         if (req.body.newPassword) {
             channelData.password = await bcrypt.hash(req.body.newPassword, 10)
         }
-
 
         channelData.channelName = req.body.channelName
         // channelData.email = channelData.email
