@@ -1,34 +1,44 @@
-API LIST 
+API LIST
 
-1. /user
+All paths below are relative to the API prefix shown in each section.
 
-/signup   ,to create a channel
-/login    , to login on the app
-/subscribe   ,to subscribe a particular channel  (takes channelId in params)
-/unsubscribe   ,to unsubscribe a particular channel (takes channelId in params)
-/uploadProfilePic   , to upload a profile pic
-/uploadCoverPic  , to upload a ProfileCoverPic
-/watchLater    , to add to watch Later (takes videoId in params)
+1. User APIs (/user)
 
-
-2. /video
-
-/uploadVideo   , to upload a Video on the channel
-/uploadThumbnail, to update Thumbnail on the channel ( needs videoId on the params)
-/like   , a toggle API to like a particular video (needs videoId in params)
-/dislike   , a toggle API to dislike a praticula video (needs a videoId in parmas)
-/byvideoId   , to get a video by the video Id 
-/allVideo, to get all Videos
-/byChannelId  , to get videos through channelId
-/updateVideo  , to update the information in the video
-/deleteById   , to delete a particular video by videoId
-/trendingVideo  , to get the tranding videos on the platform (only top 10 videos)
-
-3. /comment
-
-/uploadComment  , to add a comment in the video (takes videoId in params)
-/commentsByVideoId  , to get comments of the particular video
-/commentBycommentId , to get a comment by commentId (no use for now)
-/editComment , to edit a comment 
-/like , a toggle API to like a particular comment (takes commentID on params)
-/byId , a delete API to delete a particula comment (video owner can also delete)
+POST   /signup                                Create a user account.
+PUT    /verify-email                          Verify an email address.
+PUT    /resend-verification                   Resend the email verification link.
+POST   /login                                 Log in.
+PUT    /forget-password                       Request a password reset.
+PUT    /reset-password/:verificationToken     Reset a password using the verification token.
+PUT    /subscribe/:channelId                  Subscribe to a channel.
+PUT    /unsubscribe/:channelId                Unsubscribe from a channel.
+PUT    /uploadProfilePic                      Upload or update the profile picture.
+PUT    /uploadCoverPic                        Upload or update the profile cover picture.
+PUT    /watchLater/:videoId                   Add a video to the watch-later list.
+PUT    /updateProfile                         Update user profile details.
+GET    /channelDetails/:channelId             Get channel details.
+  
+2. Video APIs (/video)  
+  
+POST   /uploadVideo                           Upload a video.
+PATCH  /uploadThumbnail/:videoId              Upload or update a video's thumbnail.
+PUT    /like/:videoId                         Toggle a video's like.
+PUT    /dislike/:videoId                      Toggle a video's dislike.
+GET    /byvideoId/:videoId                    Get a video by its ID.
+GET    /allVideo                              Get all videos.
+GET    /byChannelId/:channelId                Get videos for a channel.
+PUT    /updateVideo/:videoId                  Update a video's details.
+DELETE /deleteById/:videoId                   Delete a video by its ID.
+GET    /trendingVideo                         Get the trending videos.
+GET    /likeDislikeStatus/:videoId            Get the current user's like/dislike status for a video.
+  
+3. Comment APIs (/comment)  
+  
+POST   /uploadComment/:videoId                Add a comment to a video.
+GET    /commentsByVideoId/:videoId            Get comments for a video.
+GET    /commentBycommentId/:commentId         Get a comment by its ID.
+PUT    /editComment/:commentId                Edit a comment.
+PUT    /like/:commentId                       Toggle a comment's like.
+PUT    /dislike/:commentId                    Toggle a comment's dislike.
+DELETE /byId/:commentId                       Delete a comment by its ID.
+GET    /commentsByLikeStatus/:videoId         Get comments and their like status for a video.
