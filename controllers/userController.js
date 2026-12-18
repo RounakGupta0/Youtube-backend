@@ -1,5 +1,6 @@
 const User = require('../model/User')
 const jwt = require('jsonwebtoken')
+const Video = require('../model/Video')
 const bcrypt = require('bcrypt')
 const cloudinary = require('../configure/cloudinary')
 const transporter = require('../utilities/transporter')
